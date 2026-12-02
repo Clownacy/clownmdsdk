@@ -7,8 +7,8 @@ performing low-level tasks such as writing to the VDP's registers.
 
 Unlike SGDK, this is explicitly NOT a framework nor game engine: this project's
 sole concern is enabling the creation of bare-metal Mega Drive software using
-C++; handling controller inputs, playing sounds, and displaying graphics are all
-tasks which are left to the user.
+C++; handling controller inputs, playing sounds, and displaying graphics are
+all tasks which are left to the user.
 
 
 ## Building
@@ -21,6 +21,13 @@ The process of building and installing the toolchain is done in four stages,
 denoted by the four subdirectories. See each of the subdirectories' README
 files for details. After all stages are complete, the toolchain will be
 completely installed and ready for use.
+
+To produce fully static-linked builds with MSYS2, specify `LDFLAGS` before each
+stage, like so:
+
+```
+LDFLAGS="-static -Wl,-Bstatic" ./binutils.sh
+```
 
 
 ## Using
