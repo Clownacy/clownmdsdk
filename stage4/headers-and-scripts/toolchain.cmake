@@ -52,6 +52,10 @@ if(NOT CLOWNMDSDK_TOOLCHAIN_INCLUDE_GUARD)
 	set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE ON)
 	set(CMAKE_POLICY_DEFAULT_CMP0069 NEW)
 
+	# Disable modules; they seem to be broken right now, and prevent Ninja
+	# builds from working.
+	set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
+
 	function(add_executable name)
 		# Select which type of executable to build from the arguments.
 		set(MODE UNDEFINED)
