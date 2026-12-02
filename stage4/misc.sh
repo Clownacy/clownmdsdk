@@ -1,3 +1,5 @@
+#!/usr/bin/env bash
+
 export PREFIX="/opt/clownmdsdk"
 
 do_as_root() {

@@ -1,3 +1,5 @@
+#!/usr/bin/env bash
+
 export PREFIX="/opt/clownmdsdk"
 export TARGET=m68k-elf
 export PATH="$PREFIX/bin:$PATH"
