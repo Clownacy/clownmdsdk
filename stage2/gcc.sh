@@ -33,9 +33,9 @@ patch -sNd gcc-16.2.0 -p1 < NewABI.patch
 mkdir -p build-gcc
 cd build-gcc
 ../gcc-16.2.0/configure --target=$TARGET --prefix="$PREFIX" --disable-nls --enable-languages=c,c++ --without-headers --disable-multilib --with-cpu=68000 --disable-hosted-libstdcxx
-make all-gcc
-make all-target-libgcc
-make all-target-libstdc++-v3
+make all-gcc -j${1:-$(nproc)}
+make all-target-libgcc -j${1:-$(nproc)}
+make all-target-libstdc++-v3 -j${1:-$(nproc)}
 do_as_root make install-strip-gcc
 do_as_root make install-strip-target-libgcc
 do_as_root make install-strip-target-libstdc++-v3

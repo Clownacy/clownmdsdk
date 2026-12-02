@@ -27,6 +27,6 @@ do_as_root() {
 mkdir -p build-binutils
 cd build-binutils
 ../binutils-2.47/configure --target=$TARGET --prefix="$PREFIX" --with-sysroot --disable-nls --disable-werror
-make
+make -j${1:-$(nproc)}
 do_as_root make install-strip
 cd ..
