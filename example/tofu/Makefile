@@ -20,7 +20,8 @@ SOURCES := \
 	objects/base \
 	objects/bullet \
 	objects/player \
-	sprite-manager
+	sprite-manager \
+	sprite-table
 
 OBJECTS := $(addprefix $(OBJDIR)/, $(addsuffix .o, $(SOURCES)))
 DEPENDENCIES := $(addprefix $(OBJDIR)/, $(addsuffix .d, $(SOURCES)))
