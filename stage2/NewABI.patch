@@ -1,0 +1,227 @@
+diff -ru gcc-16.2.0-orig/gcc/config/m68k/m68k.cc gcc-16.2.0/gcc/config/m68k/m68k.cc
+--- gcc-16.2.0-orig/gcc/config/m68k/m68k.cc	2026-08-07 08:46:05.930370984 +0100
++++ gcc-16.2.0/gcc/config/m68k/m68k.cc	2026-12-02 15:50:08.401443451 +0000
+@@ -1446,9 +1446,32 @@
+ /* On the m68k all args are always pushed.  */
+ 
+ static rtx
+-m68k_function_arg (cumulative_args_t, const function_arg_info &)
++m68k_function_arg (cumulative_args_t cum_v,
++			   const function_arg_info &arg)
+ {
+-  return NULL_RTX;
++  CUMULATIVE_ARGS *cum = get_cumulative_args (cum_v);
++
++  /* Handwritten assembly functions use the old ABI for compatibility. */
++  if (cum->libcall_p)
++    return NULL_RTX;
++
++  /* Variadic arguments always go on the stack, to keep things simple. */
++
++  if (arg.named && arg.type && INTEGRAL_TYPE_P (arg.type) && GET_MODE_SIZE (arg.mode) <= 4 && cum->data_registers < 4)
++  {
++    /* Integers go in D0, D1, D2, and D3 (so long as they fit). */
++    return gen_rtx_REG (arg.mode, D0_REG + cum->data_registers);
++  }
++  else if (arg.named && arg.type && POINTER_TYPE_P (arg.type) && cum->address_registers < 3)
++  {
++    /* Pointers go in A0, A1, and A2. */
++    return gen_rtx_REG (arg.mode, A0_REG + cum->address_registers);
++  }
++  else
++  {
++    /* Otherwise, go on the stack. */
++    return NULL_RTX;
++  }
+ }
+ 
+ static void
+@@ -1457,7 +1480,30 @@
+ {
+   CUMULATIVE_ARGS *cum = get_cumulative_args (cum_v);
+ 
+-  *cum += (arg.promoted_size_in_bytes () + 3) & ~3;
++  /* Handwritten assembly functions use the old ABI for compatibility. */
++  if (cum->libcall_p)
++  {
++    cum->stack_offset += (arg.promoted_size_in_bytes () + 3) & ~3;
++    return;
++  }
++
++  /* Variadic arguments always go on the stack, to keep things simple. */
++
++  if (arg.named && arg.type && INTEGRAL_TYPE_P (arg.type) && GET_MODE_SIZE (arg.mode) <= 4 && cum->data_registers < 4)
++  {
++    /* Integers go in D0, D1, D2, and D3 (so long as they fit). */
++    ++cum->data_registers;
++  }
++  else if (arg.named && arg.type && POINTER_TYPE_P (arg.type) && cum->address_registers < 3)
++  {
++    /* Pointers go in A0, A1, and A2. */
++    ++cum->address_registers;
++  }
++  else
++  {
++    /* Keep stack aligned to 16-bit. */
++    cum->stack_offset += (GET_MODE_SIZE (arg.mode) + 1) & ~1;
++  }
+ }
+ 
+ /* Convert X to a legitimate function call memory reference and return the
+@@ -5906,24 +5952,7 @@
+   }
+ 
+   /* If the function returns a pointer, push that into %a0.  */
+-  if (func && POINTER_TYPE_P (TREE_TYPE (TREE_TYPE (func))))
+-    /* For compatibility with the large body of existing code which
+-       does not always properly declare external functions returning
+-       pointer types, the m68k/SVR4 convention is to copy the value
+-       returned for pointer functions from a0 to d0 in the function
+-       epilogue, so that callers that have neglected to properly
+-       declare the callee can still find the correct return value in
+-       d0.  */
+-    return gen_rtx_PARALLEL
+-      (mode,
+-       gen_rtvec (2,
+-		  gen_rtx_EXPR_LIST (VOIDmode,
+-				     gen_rtx_REG (mode, A0_REG),
+-				     const0_rtx),
+-		  gen_rtx_EXPR_LIST (VOIDmode,
+-				     gen_rtx_REG (mode, D0_REG),
+-				     const0_rtx)));
+-  else if (POINTER_TYPE_P (valtype))
++  if (POINTER_TYPE_P (valtype))
+     return gen_rtx_REG (mode, A0_REG);
+   else
+     return gen_rtx_REG (mode, D0_REG);
+Only in gcc-16.2.0/gcc/config/m68k: m68k.cc.rej
+diff -ru gcc-16.2.0-orig/gcc/config/m68k/m68kemb.h gcc-16.2.0/gcc/config/m68k/m68kemb.h
+--- gcc-16.2.0-orig/gcc/config/m68k/m68kemb.h	2026-08-07 08:46:05.930686281 +0100
++++ gcc-16.2.0/gcc/config/m68k/m68kemb.h	2026-12-02 16:47:57.020610079 +0000
+@@ -17,17 +17,10 @@
+    and unions in registers, which is slightly more efficient.  */
+ #define DEFAULT_PCC_STRUCT_RETURN 0
+ 
+-#undef FUNCTION_VALUE
+-#define FUNCTION_VALUE(VALTYPE,FUNC) LIBCALL_VALUE (TYPE_MODE (VALTYPE))
+-
+ #undef LIBCALL_VALUE
+ #define LIBCALL_VALUE(MODE)					\
+   m68k_libcall_value (MODE)
+ 
+-#undef FUNCTION_VALUE_REGNO_P
+-#define FUNCTION_VALUE_REGNO_P(N)			\
+-  ((N) == D0_REG || (TARGET_68881 && (N) == FP0_REG))
+-
+ #undef NEEDS_UNTYPED_CALL
+ #define NEEDS_UNTYPED_CALL 1
+ 
+diff -ru gcc-16.2.0-orig/gcc/config/m68k/m68k.h gcc-16.2.0/gcc/config/m68k/m68k.h
+--- gcc-16.2.0-orig/gcc/config/m68k/m68k.h	2026-08-07 08:46:05.930370984 +0100
++++ gcc-16.2.0/gcc/config/m68k/m68k.h	2026-12-02 17:10:02.596756692 +0000
+@@ -357,10 +357,10 @@
+    Aside from that, you can include as many other registers as you like.  */
+ #define CALL_USED_REGISTERS     \
+  {/* Data registers.  */        \
+-  1, 1, 0, 0, 0, 0, 0, 0,       \
++  1, 1, 1, 1, 0, 0, 0, 0,       \
+                                 \
+   /* Address registers.  */     \
+-  1, 1, 0, 0, 0, 0, 0, 1,       \
++  1, 1, 1, 0, 0, 0, 0, 1,       \
+                                 \
+   /* Floating point registers   \
+      (if available).  */        \
+@@ -370,12 +370,12 @@
+   1 }
+ 
+ #define REG_ALLOC_ORDER		\
+-{ /* d0/d1/a0/a1 */		\
+-  0, 1, 8, 9,			\
+-  /* d2-d7 */			\
+-  2, 3, 4, 5, 6, 7,		\
+-  /* a2-a7/arg */		\
+-  10, 11, 12, 13, 14, 15, 24,	\
++{ /* d0/d1/d2/d3/a0/a1/a2 */	\
++  0, 1, 2, 3, 8, 9, 10,		\
++  /* d4-d7 */			\
++  4, 5, 6, 7,			\
++  /* a3-a7/arg */		\
++  11, 12, 13, 14, 15, 24,	\
+   /* fp0-fp7 */			\
+   16, 17, 18, 19, 20, 21, 22, 23\
+ }
+@@ -472,31 +472,40 @@
+ 
+ #define FIRST_PARM_OFFSET(FNDECL) 8
+ 
+-/* On the m68k the return value defaults to D0.  */
+ #define FUNCTION_VALUE(VALTYPE, FUNC)  \
+-  gen_rtx_REG (TYPE_MODE (VALTYPE), D0_REG)
++  gen_rtx_REG (TYPE_MODE (VALTYPE), POINTER_TYPE_P (VALTYPE) ? A0_REG : D0_REG)
+ 
+ /* On the m68k the return value defaults to D0.  */
+ #define LIBCALL_VALUE(MODE)  gen_rtx_REG (MODE, D0_REG)
+ 
+-/* On the m68k, D0 is usually the only register used.  */
+-#define FUNCTION_VALUE_REGNO_P(N) ((N) == D0_REG)
++#define FUNCTION_VALUE_REGNO_P(N) ((N) == D0_REG || (N) == A0_REG)
+ 
+ /* Define this to be true when FUNCTION_VALUE_REGNO_P is true for
+    more than one register.
+    XXX This macro is m68k specific and used only for m68kemb.h.  */
+-#define NEEDS_UNTYPED_CALL 0
++#define NEEDS_UNTYPED_CALL 1
+ 
+-/* On the m68k, all arguments are usually pushed on the stack.  */
+-#define FUNCTION_ARG_REGNO_P(N) 0
+-
+-/* On the m68k, this is a single integer, which is a number of bytes
+-   of arguments scanned so far.  */
+-#define CUMULATIVE_ARGS int
+-
+-/* On the m68k, the offset starts at 0.  */
+-#define INIT_CUMULATIVE_ARGS(CUM, FNTYPE, LIBNAME, INDIRECT, N_NAMED_ARGS) \
+- ((CUM) = 0)
++#define FUNCTION_ARG_REGNO_P(N)	( ((N) == D0_REG) || ((N) == D1_REG) || ((N) == D2_REG) || ((N) == D3_REG) || ((N) == A0_REG) || ((N) == A1_REG) || ((N) == A2_REG) )
++
++typedef struct m68k_cumulative_args
++{
++	bool libcall_p;        /* If this is a libc call. */
++	int data_registers;    /* For regular arguments. */
++	int address_registers; /* For pointer arguments. */
++	int stack_offset;      /* For arguments which do not go in registers. */
++} m68k_cumulative_args;
++
++#define CUMULATIVE_ARGS m68k_cumulative_args
++
++#define INIT_CUMULATIVE_ARGS(CUM, FNTYPE, LIBNAME, INDIRECT, N_NAMED_ARGS)	\
++  do										\
++    {										\
++      (CUM).libcall_p = !(FNTYPE);						\
++      (CUM).data_registers = 0;							\
++      (CUM).address_registers = 0;						\
++      (CUM).stack_offset = 0;							\
++    }										\
++  while (0)
+ 
+ #define FUNCTION_PROFILER(FILE, LABELNO)  \
+   asm_fprintf (FILE, "\tlea %LLP%d,%Ra0\n\tjsr mcount\n", (LABELNO))
+Only in gcc-16.2.0/gcc/config/m68k: m68k.h.rej
+diff -ru gcc-16.2.0-orig/gcc/config/m68k/m68k.md gcc-16.2.0/gcc/config/m68k/m68k.md
+--- gcc-16.2.0-orig/gcc/config/m68k/m68k.md	2026-08-07 08:46:05.930686281 +0100
++++ gcc-16.2.0/gcc/config/m68k/m68k.md	2026-12-02 15:50:08.403443451 +0000
+@@ -131,8 +131,12 @@
+ ;; Registers by name.
+ (define_constants
+   [(D0_REG		0)
++   (D1_REG		1)
++   (D2_REG		2)
++   (D3_REG		3)
+    (A0_REG		8)
+    (A1_REG		9)
++   (A2_REG		10)
+    (PIC_REG		13)
+    (A6_REG		14)
+    (SP_REG		15)
+Only in gcc-16.2.0/gcc/config/m68k: m68k.md.rej
