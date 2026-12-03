@@ -1,6 +1,54 @@
-diff -ru gcc-16.2.0-orig/gcc/config/m68k/m68k.cc gcc-16.2.0/gcc/config/m68k/m68k.cc
---- gcc-16.2.0-orig/gcc/config/m68k/m68k.cc	2026-08-07 08:46:05.930370984 +0100
-+++ gcc-16.2.0/gcc/config/m68k/m68k.cc	2026-12-02 15:50:08.401443451 +0000
+diff -ru gcc-16.2.0/gcc/config/m68k/m68k.cc gcc-16.2.0-new/gcc/config/m68k/m68k.cc
+--- gcc-16.2.0/gcc/config/m68k/m68k.cc	2026-08-07 08:46:05 +0100
++++ gcc-16.2.0-new/gcc/config/m68k/m68k.cc	2026-12-03 02:00:38 +0000
+@@ -1252,17 +1252,17 @@
+ 	  /* ColdFire's move multiple instructions do not support the
+ 	     (d8,Ax,Xi) addressing mode, so we're as well using a normal
+ 	     stack-based restore.  */
+-	  emit_move_insn (gen_rtx_REG (Pmode, A1_REG),
++	  emit_move_insn (gen_rtx_REG (Pmode, A3_REG),
+ 			  GEN_INT (-(current_frame.offset + fsize)));
+ 	  emit_insn (gen_blockage ());
+ 	  emit_insn (gen_addsi3 (stack_pointer_rtx,
+-				 gen_rtx_REG (Pmode, A1_REG),
++				 gen_rtx_REG (Pmode, A3_REG),
+ 				 frame_pointer_rtx));
+ 	  restore_from_sp = true;
+ 	}
+       else
+ 	{
+-	  emit_move_insn (gen_rtx_REG (Pmode, A1_REG), GEN_INT (-fsize));
++	  emit_move_insn (gen_rtx_REG (Pmode, A3_REG), GEN_INT (-fsize));
+ 	  fsize = 0;
+ 	  big = true;
+ 	}
+@@ -1283,7 +1283,7 @@
+ 	    if (big)
+ 	      {
+ 		/* Generate the address -OFFSET(%fp,%a1.l).  */
+-		addr = gen_rtx_REG (Pmode, A1_REG);
++		addr = gen_rtx_REG (Pmode, A3_REG);
+ 		addr = gen_rtx_PLUS (Pmode, addr, frame_pointer_rtx);
+ 		addr = plus_constant (Pmode, addr, -offset);
+ 	      }
+@@ -1300,7 +1300,7 @@
+     {
+       if (big)
+ 	m68k_emit_movem (gen_rtx_PLUS (Pmode,
+-				       gen_rtx_REG (Pmode, A1_REG),
++				       gen_rtx_REG (Pmode, A3_REG),
+ 				       frame_pointer_rtx),
+ 			 -(current_frame.offset + fsize),
+ 			 current_frame.reg_no, D0_REG,
+@@ -1321,7 +1321,7 @@
+     {
+       if (big)
+ 	m68k_emit_movem (gen_rtx_PLUS (Pmode,
+-				       gen_rtx_REG (Pmode, A1_REG),
++				       gen_rtx_REG (Pmode, A3_REG),
+ 				       frame_pointer_rtx),
+ 			 -(current_frame.foffset + fsize),
+ 			 current_frame.fpu_no, FP0_REG,
 @@ -1446,9 +1446,32 @@
  /* On the m68k all args are always pushed.  */
  
@@ -94,31 +142,9 @@ diff -ru gcc-16.2.0-orig/gcc/config/m68k/m68k.cc gcc-16.2.0/gcc/config/m68k/m68k
      return gen_rtx_REG (mode, A0_REG);
    else
      return gen_rtx_REG (mode, D0_REG);
-Only in gcc-16.2.0/gcc/config/m68k: m68k.cc.rej
-diff -ru gcc-16.2.0-orig/gcc/config/m68k/m68kemb.h gcc-16.2.0/gcc/config/m68k/m68kemb.h
---- gcc-16.2.0-orig/gcc/config/m68k/m68kemb.h	2026-08-07 08:46:05.930686281 +0100
-+++ gcc-16.2.0/gcc/config/m68k/m68kemb.h	2026-12-02 16:47:57.020610079 +0000
-@@ -17,17 +17,10 @@
-    and unions in registers, which is slightly more efficient.  */
- #define DEFAULT_PCC_STRUCT_RETURN 0
- 
--#undef FUNCTION_VALUE
--#define FUNCTION_VALUE(VALTYPE,FUNC) LIBCALL_VALUE (TYPE_MODE (VALTYPE))
--
- #undef LIBCALL_VALUE
- #define LIBCALL_VALUE(MODE)					\
-   m68k_libcall_value (MODE)
- 
--#undef FUNCTION_VALUE_REGNO_P
--#define FUNCTION_VALUE_REGNO_P(N)			\
--  ((N) == D0_REG || (TARGET_68881 && (N) == FP0_REG))
--
- #undef NEEDS_UNTYPED_CALL
- #define NEEDS_UNTYPED_CALL 1
- 
-diff -ru gcc-16.2.0-orig/gcc/config/m68k/m68k.h gcc-16.2.0/gcc/config/m68k/m68k.h
---- gcc-16.2.0-orig/gcc/config/m68k/m68k.h	2026-08-07 08:46:05.930370984 +0100
-+++ gcc-16.2.0/gcc/config/m68k/m68k.h	2026-12-02 17:10:02.596756692 +0000
+diff -ru gcc-16.2.0/gcc/config/m68k/m68k.h gcc-16.2.0-new/gcc/config/m68k/m68k.h
+--- gcc-16.2.0/gcc/config/m68k/m68k.h	2026-08-07 08:46:05 +0100
++++ gcc-16.2.0-new/gcc/config/m68k/m68k.h	2026-12-03 01:38:00 +0000
 @@ -357,10 +357,10 @@
     Aside from that, you can include as many other registers as you like.  */
  #define CALL_USED_REGISTERS     \
@@ -151,6 +177,15 @@ diff -ru gcc-16.2.0-orig/gcc/config/m68k/m68k.h gcc-16.2.0/gcc/config/m68k/m68k.
    /* fp0-fp7 */			\
    16, 17, 18, 19, 20, 21, 22, 23\
  }
+@@ -411,7 +411,7 @@
+ 
+ /* Register in which address to store a structure value
+    is passed to a function.  */
+-#define M68K_STRUCT_VALUE_REGNUM A1_REG
++#define M68K_STRUCT_VALUE_REGNUM A3_REG
+ 
+ 
+ 
 @@ -472,31 +472,40 @@
  
  #define FIRST_PARM_OFFSET(FNDECL) 8
@@ -207,11 +242,10 @@ diff -ru gcc-16.2.0-orig/gcc/config/m68k/m68k.h gcc-16.2.0/gcc/config/m68k/m68k.
  
  #define FUNCTION_PROFILER(FILE, LABELNO)  \
    asm_fprintf (FILE, "\tlea %LLP%d,%Ra0\n\tjsr mcount\n", (LABELNO))
-Only in gcc-16.2.0/gcc/config/m68k: m68k.h.rej
-diff -ru gcc-16.2.0-orig/gcc/config/m68k/m68k.md gcc-16.2.0/gcc/config/m68k/m68k.md
---- gcc-16.2.0-orig/gcc/config/m68k/m68k.md	2026-08-07 08:46:05.930686281 +0100
-+++ gcc-16.2.0/gcc/config/m68k/m68k.md	2026-12-02 15:50:08.403443451 +0000
-@@ -131,8 +131,12 @@
+diff -ru gcc-16.2.0/gcc/config/m68k/m68k.md gcc-16.2.0-new/gcc/config/m68k/m68k.md
+--- gcc-16.2.0/gcc/config/m68k/m68k.md	2026-08-07 08:46:05 +0100
++++ gcc-16.2.0-new/gcc/config/m68k/m68k.md	2026-12-03 02:13:18 +0000
+@@ -131,8 +131,13 @@
  ;; Registers by name.
  (define_constants
    [(D0_REG		0)
@@ -221,7 +255,44 @@ diff -ru gcc-16.2.0-orig/gcc/config/m68k/m68k.md gcc-16.2.0/gcc/config/m68k/m68k
     (A0_REG		8)
     (A1_REG		9)
 +   (A2_REG		10)
++   (A3_REG		11)
     (PIC_REG		13)
     (A6_REG		14)
     (SP_REG		15)
-Only in gcc-16.2.0/gcc/config/m68k: m68k.md.rej
+diff -ru gcc-16.2.0/gcc/config/m68k/m68kelf.h gcc-16.2.0-new/gcc/config/m68k/m68kelf.h
+--- gcc-16.2.0/gcc/config/m68k/m68kelf.h	2026-08-07 08:46:05 +0100
++++ gcc-16.2.0-new/gcc/config/m68k/m68kelf.h	2026-12-03 02:18:11 +0000
+@@ -79,12 +79,6 @@
+     fprintf ((FILE), "%s%u\n", ALIGN_ASM_OP, 1 << (LOG));	\
+ } while (0)
+ 
+-/* Register in which address to store a structure value is passed to a
+-   function.  The default in m68k.h is a1.  For m68k/SVR4 it is a0.  */
+-
+-#undef M68K_STRUCT_VALUE_REGNUM
+-#define M68K_STRUCT_VALUE_REGNUM A0_REG
+-
+ /* The static chain regnum defaults to a0, but we use that for
+    structure return, so have to use a1 for the static chain.  */
+ 
+diff -ru gcc-16.2.0/gcc/config/m68k/m68kemb.h gcc-16.2.0-new/gcc/config/m68k/m68kemb.h
+--- gcc-16.2.0/gcc/config/m68k/m68kemb.h	2026-08-07 08:46:05 +0100
++++ gcc-16.2.0-new/gcc/config/m68k/m68kemb.h	2026-12-02 19:54:30 +0000
+@@ -17,17 +17,10 @@
+    and unions in registers, which is slightly more efficient.  */
+ #define DEFAULT_PCC_STRUCT_RETURN 0
+ 
+-#undef FUNCTION_VALUE
+-#define FUNCTION_VALUE(VALTYPE,FUNC) LIBCALL_VALUE (TYPE_MODE (VALTYPE))
+-
+ #undef LIBCALL_VALUE
+ #define LIBCALL_VALUE(MODE)					\
+   m68k_libcall_value (MODE)
+ 
+-#undef FUNCTION_VALUE_REGNO_P
+-#define FUNCTION_VALUE_REGNO_P(N)			\
+-  ((N) == D0_REG || (TARGET_68881 && (N) == FP0_REG))
+-
+ #undef NEEDS_UNTYPED_CALL
+ #define NEEDS_UNTYPED_CALL 1
+ 
