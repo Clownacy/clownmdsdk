@@ -26,7 +26,7 @@ To produce fully static-linked builds with MSYS2, specify `LDFLAGS` before each
 stage, like so:
 
 ```
-LDFLAGS="-static -Wl,-Bstatic" ./binutils.sh
+LDFLAGS="-Wl,-Bstatic" ./binutils.sh
 ```
 
 
