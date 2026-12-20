@@ -91,6 +91,12 @@ if(NOT CLOWNMDSDK_TOOLCHAIN_INCLUDE_GUARD)
 
 		_add_executable(${name} ${NORMAL_ARGS})
 
+		# CMake rejects target_link_options on IMPORTED targets.
+		get_property(_clownmdsdk_imported TARGET ${name} PROPERTY IMPORTED)
+		if(_clownmdsdk_imported)
+			return()
+		endif()
+
 		# So we can study the generated assembly.
 		target_link_options(${name} PUBLIC -save-temps=obj -fverbose-asm "LINKER:-Map=${CMAKE_CURRENT_BINARY_DIR}/${name}.map")
 
