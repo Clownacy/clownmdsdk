@@ -75,7 +75,7 @@ diff -ru gcc-16.2.0-orig/gcc/config/m68k/m68k.cc gcc-16.2.0/gcc/config/m68k/m68k
 +    if (POINTER_TYPE_P (arg.type) && cum->address_registers < 3)
 +    {
 +      /* Do not use A2 if it's being used for returning a struct. */
-+      if (!cfun->returns_struct || cum->address_registers < 2)
++      if (!cum->returns_struct || cum->address_registers < 2)
 +      {
 +        /* Pointers go in A0, A1, and A2. */
 +        return gen_rtx_REG (arg.mode, A0_REG + cum->address_registers);
@@ -112,7 +112,7 @@ diff -ru gcc-16.2.0-orig/gcc/config/m68k/m68k.cc gcc-16.2.0/gcc/config/m68k/m68k
 +    if (POINTER_TYPE_P (arg.type) && cum->address_registers < 3)
 +    {
 +      /* Do not use A2 if it's being used for returning a struct. */
-+      if (!cfun->returns_struct || cum->address_registers < 2)
++      if (!cum->returns_struct || cum->address_registers < 2)
 +      {
 +        /* Pointers go in A0, A1, and A2. */
 +        ++cum->address_registers;
@@ -233,7 +233,7 @@ diff -ru gcc-16.2.0-orig/gcc/config/m68k/m68k.h gcc-16.2.0/gcc/config/m68k/m68k.
  
  
  
-@@ -472,31 +472,40 @@
+@@ -472,31 +472,42 @@
  
  #define FIRST_PARM_OFFSET(FNDECL) 8
  
@@ -270,6 +270,7 @@ diff -ru gcc-16.2.0-orig/gcc/config/m68k/m68k.h gcc-16.2.0/gcc/config/m68k/m68k.
 +typedef struct m68k_cumulative_args
 +{
 +	bool libcall_p;        /* If this is a libc call. */
++	bool returns_struct;   /* If the callee returns a struct in memory. */
 +	int data_registers;    /* For regular arguments. */
 +	int address_registers; /* For pointer arguments. */
 +	int stack_offset;      /* For arguments which do not go in registers. */
@@ -281,6 +282,7 @@ diff -ru gcc-16.2.0-orig/gcc/config/m68k/m68k.h gcc-16.2.0/gcc/config/m68k/m68k.
 +  do										\
 +    {										\
 +      (CUM).libcall_p = !(FNTYPE);						\
++      (CUM).returns_struct = (FNTYPE) && aggregate_value_p (TREE_TYPE (FNTYPE), FNTYPE); \
 +      (CUM).data_registers = 0;							\
 +      (CUM).address_registers = 0;						\
 +      (CUM).stack_offset = 0;							\
